@@ -435,8 +435,16 @@
       });
     });
 
-    entradaFoto.addEventListener("change", () => carregarImagem(entradaFoto.files[0]));
-    entradaLogo.addEventListener("change", () => carregarImagem(entradaLogo.files[0], true));
+    entradaFoto.addEventListener("change", () => {
+      const arquivo = entradaFoto.files[0];
+      entradaFoto.value = "";
+      carregarImagem(arquivo);
+    });
+    entradaLogo.addEventListener("change", () => {
+      const arquivo = entradaLogo.files[0];
+      entradaLogo.value = "";
+      carregarImagem(arquivo, true);
+    });
     canvas.addEventListener("pointerdown", iniciarSelecao);
     canvas.addEventListener("pointermove", atualizarSelecao);
     canvas.addEventListener("pointerup", finalizarSelecao);
