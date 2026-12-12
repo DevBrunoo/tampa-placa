@@ -436,14 +436,12 @@
     });
 
     entradaFoto.addEventListener("change", () => {
-      const arquivo = entradaFoto.files[0];
-      entradaFoto.value = "";
-      carregarImagem(arquivo);
+      carregarImagem(entradaFoto.files[0]);
+      entradaFoto.value = ""; // permite escolher a mesma foto de novo
     });
     entradaLogo.addEventListener("change", () => {
-      const arquivo = entradaLogo.files[0];
+      carregarImagem(entradaLogo.files[0], true);
       entradaLogo.value = "";
-      carregarImagem(arquivo, true);
     });
     canvas.addEventListener("pointerdown", iniciarSelecao);
     canvas.addEventListener("pointermove", atualizarSelecao);
