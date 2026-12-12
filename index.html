@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f5f7">
+  <link rel="icon" href="data:,">
+  <title>TAMPA PLACA — oculte placas nas suas fotos</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --fundo: #f4f5f7;
+      --superficie: #fff;
+      --texto: #17202a;
+      --texto-suave: #56616d;
+      --borda: #cbd1d8;
+      --destaque: #0b3d91;
+      --amarelo: #ffd400;
+      --sombra: 0 8px 28px rgb(22 32 42 / 9%);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fundo: #11161c;
+        --superficie: #1b232c;
+        --texto: #f1f4f7;
+        --texto-suave: #bdc7d1;
+        --borda: #46515d;
+        --destaque: #8eb6ff;
+        --sombra: 0 8px 28px rgb(0 0 0 / 28%);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 280px;
+      min-height: 100vh;
+      margin: 0;
+      padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+        max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: var(--fundo);
+      color: var(--texto);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    main { width: min(100%, 860px); margin: 0 auto; }
+    header { display: grid; justify-items: center; gap: 12px; margin: 4px 0 22px; text-align: center; }
+    h1 { margin: 0; font-size: clamp(1.35rem, 5vw, 1.8rem); }
+    .intro { max-width: 570px; margin: 0; color: var(--texto-suave); }
+
+    .selo-placa {
+      display: inline-grid;
+      overflow: hidden;
+      min-width: 228px;
+      border: 3px solid #111;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 3px 0 rgb(0 0 0 / 15%);
+      color: #111;
+      line-height: 1;
+    }
+    .faixa-brasil {
+      padding: 5px 10px 4px;
+      background: #0b3d91;
+      color: #fff;
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .18em;
+    }
+    .nome-placa { padding: 8px 14px 9px; font-size: 1.35rem; font-weight: 900; letter-spacing: .16em; }
+
+    .painel {
+      padding: clamp(16px, 4vw, 26px);
+      border: 1px solid var(--borda);
+      border-radius: 18px;
+      background: var(--superficie);
+      box-shadow: var(--sombra);
+    }
+    .drop-area {
+      display: grid;
+      min-height: 180px;
+      place-content: center;
+      justify-items: center;
+      gap: 8px;
+      padding: 24px;
+      border: 2px dashed var(--borda);
+      border-radius: 14px;
+      text-align: center;
+      transition: border-color .15s, background-color .15s;
+    }
+    .drop-area.em-destaque { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 9%, transparent); }
+    .drop-area p { margin: 0; color: var(--texto-suave); }
+    .seletor-arquivo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+
+    button, .botao-arquivo {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 16px;
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+      background: var(--superficie);
+      color: var(--texto);
+      font: inherit;
+      font-weight: 650;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    button.primario { border-color: #d3b000; background: var(--amarelo); color: #17202a; }
+    button:not(:disabled):hover, .botao-arquivo:hover { filter: brightness(.96); }
+
+    :focus-visible { outline: 3px solid #1877e8; outline-offset: 3px; }
+    .editor { display: grid; gap: 18px; margin-top: 20px; }
+    .instrucao { margin: 0; color: var(--texto-suave); font-size: .94rem; }
+    .canvas-envoltoria {
+      overflow: auto;
+      padding: 8px;
+      border: 1px solid var(--borda);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--texto) 5%, var(--superficie));
+      text-align: center;
+    }
+    canvas.foto {
+      display: block;
+      width: auto;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    fieldset { min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--borda); border-radius: 12px; }
+    legend { padding: 0 6px; font-weight: 750; }
+    .modos { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+    .modo { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; cursor: pointer; }
+    input[type="radio"] { width: 18px; height: 18px; accent-color: var(--destaque); }
+    .opcoes { display: flex; flex-wrap: wrap; align-items: end; gap: 14px 18px; margin-top: 14px; }
+    .campo { display: grid; min-width: 150px; flex: 1 1 190px; gap: 5px; }
+    .campo label { font-size: .9rem; font-weight: 650; }
+    .campo input[type="text"] { min-height: 44px; width: 100%; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--superficie); color: var(--texto); font: inherit; }
+    .campo input[type="color"] { width: 64px; height: 44px; padding: 3px; border: 1px solid var(--borda); border-radius: 8px; background: var(--superficie); cursor: pointer; }
+    .logo-controle { display: grid; align-content: end; gap: 5px; }
+    .logo-controle label { font-size: .9rem; font-weight: 650; }
+    .logo-controle input { max-width: 100%; min-height: 44px; }
+    .acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+    .acoes button { flex: 1 1 130px; }
+    .aviso { margin: 0; color: var(--texto-suave); font-size: .86rem; }
+    .status { min-height: 1.5em; margin: 0; color: var(--texto-suave); }
+    [hidden] { display: none !important; }
+
+    @media (max-width: 480px) {
+      .drop-area { min-height: 165px; }
+      .acoes { display: grid; grid-template-columns: 1fr 1fr; }
+      .acoes .primario { grid-column: 1 / -1; grid-row: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="selo-placa" aria-label="TAMPA PLACA, placa brasileira">
+        <span class="faixa-brasil">BRASIL</span>
+        <span class="nome-placa">TAMPA PLACA</span>
+      </div>
+      <h1>Oculte placas nas fotos do seu anúncio</h1>
+      <p class="intro">Escolha uma foto, marque as placas e baixe a imagem pronta. O processamento acontece somente neste navegador.</p>
+    </header>
+
+    <section class="painel" aria-label="Editor de fotos">
+      <div class="drop-area" id="drop-area">
+        <p><strong>Arraste uma foto até aqui</strong></p>
+        <p>ou escolha uma imagem do seu dispositivo</p>
+        <label class="botao-arquivo" for="foto-arquivo">Escolher foto</label>
+        <input class="seletor-arquivo" id="foto-arquivo" type="file" accept="image/*">
+      </div>
+
+      <section class="editor" id="editor" hidden aria-label="Ferramentas para ocultar a placa">
+        <p class="instrucao">Arraste sobre cada placa para marcar a área. Você pode marcar várias.</p>
+        <div class="canvas-envoltoria">
+          <canvas class="foto" id="canvas-foto" aria-label="Foto carregada. Arraste sobre a placa para ocultá-la."></canvas>
+        </div>
+
+        <fieldset>
+          <legend>Como ocultar</legend>
+          <div class="modos">
+            <label class="modo"><input type="radio" name="modo" value="tarja" checked> Tarja</label>
+            <label class="modo"><input type="radio" name="modo" value="pixelado"> Pixelado</label>
+            <label class="modo"><input type="radio" name="modo" value="logo"> Logo</label>
+          </div>
+          <div class="opcoes" id="opcoes-tarja">
+            <div class="campo">
+              <label for="cor-fundo">Cor de fundo</label>
+              <input id="cor-fundo" type="color" value="#15202b">
+            </div>
+            <div class="campo">
+              <label for="texto-tarja">Texto da tarja (até 20 caracteres)</label>
+              <input id="texto-tarja" type="text" maxlength="20" value="PLACA OCULTA">
+            </div>
+          </div>
+          <div class="opcoes" id="opcoes-logo" hidden>
+            <div class="campo">
+              <label for="cor-logo">Cor de fundo</label>
+              <input id="cor-logo" type="color" value="#15202b">
+            </div>
+            <div class="logo-controle">
+              <label for="arquivo-logo">Imagem do logo</label>
+              <input id="arquivo-logo" type="file" accept="image/*">
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="acoes">
+          <button type="button" id="desfazer" disabled>Desfazer</button>
+          <button type="button" id="limpar" disabled>Limpar</button>
+          <button type="button" class="primario" id="baixar">Baixar foto</button>
+        </div>
+        <p class="aviso">A foto exportada não inclui metadados GPS.</p>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const MAX_LADO = 3200;
+    const TAMANHO_MINIMO = 8;
+    const entradaFoto = document.querySelector("#foto-arquivo");
+    const entradaLogo = document.querySelector("#arquivo-logo");
+    const areaSoltar = document.querySelector("#drop-area");
+    const editor = document.querySelector("#editor");
+    const canvas = document.querySelector("#canvas-foto");
+    const contexto = canvas.getContext("2d");
+    const opcoesTarja = document.querySelector("#opcoes-tarja");
+    const opcoesLogo = document.querySelector("#opcoes-logo");
+    const textoTarja = document.querySelector("#texto-tarja");
+    const corFundo = document.querySelector("#cor-fundo");
+    const corLogo = document.querySelector("#cor-logo");
+    const botaoDesfazer = document.querySelector("#desfazer");
+    const botaoLimpar = document.querySelector("#limpar");
+    const botaoBaixar = document.querySelector("#baixar");
+    const status = document.querySelector("#status");
+
+    let imagemOriginal = null;
+    let nomeOriginal = "foto";
+    let logoAtual = null;
+    let areas = [];
+    let rascunho = null;
+    let ponteiroAtivo = null;
+
+    function modoSelecionado() {
+      return document.querySelector('input[name="modo"]:checked').value;
+    }
+
+    function informar(mensagem) {
+      status.textContent = mensagem;
+    }
+
+    function atualizarBotoes() {
+      botaoDesfazer.disabled = areas.length === 0;
+      botaoLimpar.disabled = areas.length === 0;
+    }
+
+    function carregarImagem(arquivo, ehLogo = false) {
+      if (!arquivo || !arquivo.type.startsWith("image/")) {
+        informar("Escolha um arquivo de imagem válido.");
+        return;
+      }
+
+      const url = URL.createObjectURL(arquivo);
+      const imagem = new Image();
+      imagem.onload = () => {
+        URL.revokeObjectURL(url);
+        if (!ehLogo) {
+          const escala = Math.min(1, MAX_LADO / Math.max(imagem.naturalWidth, imagem.naturalHeight));
+          const largura = Math.max(1, Math.round(imagem.naturalWidth * escala));
+          const altura = Math.max(1, Math.round(imagem.naturalHeight * escala));
+          canvas.width = largura;
+          canvas.height = altura;
+          imagemOriginal = document.createElement("canvas");
+          imagemOriginal.width = largura;
+          imagemOriginal.height = altura;
+          const originalContexto = imagemOriginal.getContext("2d");
+          originalContexto.fillStyle = "#fff";
+          originalContexto.fillRect(0, 0, largura, altura);
+          originalContexto.drawImage(imagem, 0, 0, largura, altura);
+          nomeOriginal = arquivo.name.replace(/\.[^.]+$/, "") || "foto";
+          areas = [];
+          rascunho = null;
+          editor.hidden = false;
+          atualizarBotoes();
+          desenhar();
+          informar(escala < 1 ? "Foto carregada e redimensionada para no máximo 3200 px." : "Foto carregada.");
+        } else {
+          logoAtual = imagem;
+          informar("Logo carregado. Marque uma área para aplicá-lo.");
+        }
+      };
+      imagem.onerror = () => {
+        URL.revokeObjectURL(url);
+        informar("Não foi possível abrir essa imagem. Tente outro arquivo.");
+      };
+      imagem.src = url;
+    }
+
+    function corDoTexto(hex) {
+      const valores = hex.replace("#", "").match(/.{2}/g).map((parte) => parseInt(parte, 16) / 255);
+      const linear = valores.map((valor) => valor <= 0.04045 ? valor / 12.92 : ((valor + 0.055) / 1.055) ** 2.4);
+      const luminancia = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+      return luminancia > 0.179 ? "#000" : "#fff";
+    }
+
+    function desenharTarja(area) {
+      contexto.fillStyle = area.cor;
+      contexto.fillRect(area.x, area.y, area.largura, area.altura);
+      if (!area.texto) return;
+      const tamanhoBase = Math.max(1, area.altura * 0.62);
+      contexto.font = `700 ${tamanhoBase}px system-ui, sans-serif`;
+      const larguraTexto = contexto.measureText(area.texto).width;
+      const escala = Math.min(1, area.largura * 0.88 / Math.max(1, larguraTexto));
+      contexto.font = `700 ${Math.max(1, tamanhoBase * escala)}px system-ui, sans-serif`;
+      contexto.textAlign = "center";
+      contexto.textBaseline = "middle";
+      contexto.fillStyle = corDoTexto(area.cor);
+      contexto.fillText(area.texto, area.x + area.largura / 2, area.y + area.altura / 2, area.largura * 0.9);
+    }
+
+    function desenharPixelado(area) {
+      const bloco = Math.max(4, area.altura / 2);
+      const larguraReduzida = Math.max(1, Math.ceil(area.largura / bloco));
+      const alturaReduzida = Math.max(1, Math.ceil(area.altura / bloco));
+      const temporario = document.createElement("canvas");
+      temporario.width = larguraReduzida;
+      temporario.height = alturaReduzida;
+      const tempContexto = temporario.getContext("2d");
+      tempContexto.drawImage(canvas, area.x, area.y, area.largura, area.altura, 0, 0, larguraReduzida, alturaReduzida);
+      contexto.save();
+      contexto.imageSmoothingEnabled = false;
+      contexto.drawImage(temporario, 0, 0, larguraReduzida, alturaReduzida, area.x, area.y, area.largura, area.altura);
+      contexto.restore();
+    }
+
+    function desenharLogo(area) {
+      contexto.fillStyle = area.cor;
+      contexto.fillRect(area.x, area.y, area.largura, area.altura);
+      if (!area.logo) return;
+      const escala = Math.min(area.largura * 0.9 / area.logo.naturalWidth, area.altura * 0.9 / area.logo.naturalHeight);
+      const largura = area.logo.naturalWidth * escala;
+      const altura = area.logo.naturalHeight * escala;
+      contexto.drawImage(area.logo, area.x + (area.largura - largura) / 2, area.y + (area.altura - altura) / 2, largura, altura);
+    }
+
+    function desenhar() {
+      if (!imagemOriginal) return;
+      contexto.clearRect(0, 0, canvas.width, canvas.height);
+      contexto.drawImage(imagemOriginal, 0, 0);
+      for (const area of areas) {
+        if (area.modo === "tarja") desenharTarja(area);
+        if (area.modo === "pixelado") desenharPixelado(area);
+        if (area.modo === "logo") desenharLogo(area);
+      }
+      if (rascunho) {
+        contexto.save();
+        contexto.strokeStyle = "#ffd400";
+        contexto.lineWidth = Math.max(2, canvas.width / 1000);
+        contexto.setLineDash([8, 5]);
+        contexto.strokeRect(rascunho.x, rascunho.y, rascunho.largura, rascunho.altura);
+        contexto.restore();
+      }
+    }
+
+    function coordenadas(evento) {
+      const caixa = canvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(canvas.width, (evento.clientX - caixa.left) * canvas.width / caixa.width)),
+        y: Math.max(0, Math.min(canvas.height, (evento.clientY - caixa.top) * canvas.height / caixa.height))
+      };
+    }
+
+    function iniciarSelecao(evento) {
+      if (!imagemOriginal || ponteiroAtivo !== null) return;
+      evento.preventDefault();
+      ponteiroAtivo = evento.pointerId;
+      const ponto = coordenadas(evento);
+      rascunho = { inicioX: ponto.x, inicioY: ponto.y, x: ponto.x, y: ponto.y, largura: 0, altura: 0 };
+      canvas.setPointerCapture(evento.pointerId);
+      desenhar();
+    }
+
+    function atualizarSelecao(evento) {
+      if (!rascunho || evento.pointerId !== ponteiroAtivo) return;
+      const ponto = coordenadas(evento);
+      rascunho.x = Math.min(rascunho.inicioX, ponto.x);
+      rascunho.y = Math.min(rascunho.inicioY, ponto.y);
+      rascunho.largura = Math.abs(ponto.x - rascunho.inicioX);
+      rascunho.altura = Math.abs(ponto.y - rascunho.inicioY);
+      desenhar();
+    }
+
+    function finalizarSelecao(evento) {
+      if (!rascunho || evento.pointerId !== ponteiroAtivo) return;
+      atualizarSelecao(evento);
+      const area = rascunho;
+      rascunho = null;
+      ponteiroAtivo = null;
+      if (area.largura < TAMANHO_MINIMO || area.altura < TAMANHO_MINIMO) {
+        desenhar();
+        informar("A área precisa ter pelo menos 8 px de largura e altura.");
+        return;
+      }
+      const modo = modoSelecionado();
+      if (modo === "logo" && !logoAtual) {
+        desenhar();
+        informar("Escolha uma imagem de logo antes de marcar a área.");
+        return;
+      }
+      areas.push({
+        x: area.x, y: area.y, largura: area.largura, altura: area.altura, modo,
+        cor: modo === "logo" ? corLogo.value : corFundo.value,
+        texto: textoTarja.value.slice(0, 20),
+        logo: modo === "logo" ? logoAtual : null
+      });
+      atualizarBotoes();
+      desenhar();
+      informar(`${areas.length} ${areas.length === 1 ? "área marcada" : "áreas marcadas"}.`);
+    }
+
+    document.querySelectorAll('input[name="modo"]').forEach((radio) => {
+      radio.addEventListener("change", () => {
+        opcoesTarja.hidden = modoSelecionado() !== "tarja";
+        opcoesLogo.hidden = modoSelecionado() !== "logo";
+      });
+    });
+
+    entradaFoto.addEventListener("change", () => carregarImagem(entradaFoto.files[0]));
+    entradaLogo.addEventListener("change", () => carregarImagem(entradaLogo.files[0], true));
+    canvas.addEventListener("pointerdown", iniciarSelecao);
+    canvas.addEventListener("pointermove", atualizarSelecao);
+    canvas.addEventListener("pointerup", finalizarSelecao);
+    canvas.addEventListener("pointercancel", (evento) => {
+      if (evento.pointerId === ponteiroAtivo) {
+        rascunho = null;
+        ponteiroAtivo = null;
+        desenhar();
+      }
+    });
+
+    for (const evento of ["dragenter", "dragover"]) {
+      areaSoltar.addEventListener(evento, (e) => {
+        e.preventDefault();
+        areaSoltar.classList.add("em-destaque");
+      });
+    }
+    for (const evento of ["dragleave", "drop"]) {
+      areaSoltar.addEventListener(evento, (e) => {
+        e.preventDefault();
+        areaSoltar.classList.remove("em-destaque");
+      });
+    }
+    areaSoltar.addEventListener("drop", (evento) => carregarImagem(evento.dataTransfer.files[0]));
+    document.addEventListener("dragover", (evento) => evento.preventDefault());
+    document.addEventListener("drop", (evento) => evento.preventDefault());
+
+    botaoDesfazer.addEventListener("click", () => {
+      areas.pop();
+      atualizarBotoes();
+      desenhar();
+      informar(areas.length ? "Última área removida." : "Todas as áreas foram removidas.");
+    });
+    botaoLimpar.addEventListener("click", () => {
+      areas = [];
+      atualizarBotoes();
+      desenhar();
+      informar("Todas as áreas foram removidas.");
+    });
+    botaoBaixar.addEventListener("click", () => {
+      if (!imagemOriginal) return;
+      botaoBaixar.disabled = true;
+      canvas.toBlob((blob) => {
+        botaoBaixar.disabled = false;
+        if (!blob) {
+          informar("Não foi possível exportar a foto. Tente novamente.");
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${nomeOriginal}-placa-oculta.jpg`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        informar("Foto baixada. A imagem exportada não leva metadados GPS.");
+      }, "image/jpeg", 0.92);
+    });
+  </script>
+</body>
+</html>
